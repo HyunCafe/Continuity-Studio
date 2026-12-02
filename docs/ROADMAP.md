@@ -29,6 +29,15 @@
 - [x] Distinguish export success from `safe_to_resume` / incomplete coverage for tested omission classes; later security audit must challenge broader edge cases.
 - [ ] Review accessibility, keyboard behavior, DPI scaling and definitive Windows icon/taskbar identity.
 
+## Structure Map enhancement — December 2, 2026
+
+- [x] Enrich exhaustive and compact trees with Git checkpoints and cached upstream status.
+- [x] Recognize `.ai/state.json` and exclude backup documentation pointers.
+- [x] Verify Windows regression suite and actual workspace output.
+- [x] Preserve existing export formats, offline operation and private backend boundary.
+
+This targeted enhancement does not constitute completion of the broader Audit 03.
+
 ## Public release work
 
 - [ ] Review backend source, sensitive output handling, and redistributability before adding it to public Git.

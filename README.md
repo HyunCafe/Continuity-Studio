@@ -81,6 +81,14 @@ Planned improvement: a reviewed, private option to include essential Git-ignored
 
 See [audit status](docs/AUDIT-STATUS.md), [findings register](docs/AUDIT-REGISTER.csv), [test provenance](docs/TEST-PROVENANCE.md), [architecture](docs/ARCHITECTURE.md), and [roadmap](docs/ROADMAP.md) for the implementation boundaries, evidence and next steps.
 
+## Structure Map enhancement — December 2, 2026
+
+The private Windows backend now annotates both exhaustive and compact trees with Git branch, working-tree status, latest commit hash, commit date, and cached upstream status. Documentation pointers recognize `.ai/state.json` and exclude backup copies.
+
+Owner-run Windows validation: **42 passed, 0 failed, 1 skipped** (symlink privileges unavailable). Live engine hashes were verified before and after installation, and actual workspace export acceptance was completed.
+
+Upstream comparisons are offline and may be stale. Coverage exceptions remain explicit. The public preview does not include the private backend.
+
 ## License and sharing
 
 This project is currently **publicly viewable but not licensed as open source**. There is no open-source license grant; ordinary copyright protections apply. We may evaluate a license after the first public-release review.

@@ -37,3 +37,17 @@ These are *owner-executed* and reported in the conversation; the results are tie
 | Uploaded fixture ZIP integrity | **17/17 SHA-256 checksum lines matched**; four source hashes match manifest | Read-only archive inspection; does not prove universal coverage or secret-detection completeness |
 
 **Next checkpoint:** Audit 03 Structure Map will need its own Windows test runs, separate from the verified Audit 02 Deep tests. Preserve the current private backend SHA manifest and the newly published public Git commit as distinct reference points.
+
+## Structure Map enhancement — December 2, 2026
+
+Owner-executed Windows acceptance, supported by the installation transcript and generated workspace reports.
+
+| Check | Result |
+| --- | --- |
+| Structure Map disposable regression suite | 42 passed, 0 failed, 1 skipped |
+| Skipped test | Symlink creation; OS privileges unavailable |
+| Live engine integrity | All 11 engine hashes verified before and after installation |
+| Installation rollback | Verified local backup retained |
+| Actual workspace export | Reviewed enriched tree, compact handoff and coverage reporting |
+
+The private backend integrity manifest was updated locally. No live remote verification, full Audit 03 completion, or public backend release is implied.
