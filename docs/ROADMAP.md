@@ -24,7 +24,7 @@
 
 ## Functional quality improvements
 
-- [x] Narrow, explicitly approved exact-path inclusion of selected Git-ignored text source in Deep Project Handoff; owner-run disposable fixture GUI-to-ZIP verified. No blanket ignored-file inclusion.
+- [x] Narrow, explicitly approved exact-path inclusion of selected Git-ignored text source in Deep Project Handoff; owner-run disposable fixture GUI-to-ZIP verified. Individual approval applies while **Honor .gitignore** is on. The separate advanced override broadens eligibility.
 - [x] Gate material source omissions and redacted instructions for review and mask recognized private basenames in exported metadata (Audit 02 regression coverage).
 - [x] Distinguish export success from `safe_to_resume` / incomplete coverage for tested omission classes; later security audit must challenge broader edge cases.
 - [ ] Review accessibility, keyboard behavior, DPI scaling and definitive Windows icon/taskbar identity.

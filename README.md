@@ -75,7 +75,7 @@ The Structure Map and Organization Audit produce their established Development-r
 - Workspace reports correctly flagged an untraversed directory junction/link. Some repositories also lacked accessible Git metadata. **Needs Review** is an intentional coverage warning, not a GUI crash.
 - A Deep Project Handoff of Continuity Studio itself produced its three files, but its coverage was **not safe to resume**: locally installed Git-ignored backend source and required README instructions were omitted. That limitation is not concealed by a successful process exit.
 
-Planned improvement: a reviewed, private option to include essential Git-ignored project source without indiscriminately adding logs, caches, backup archives, or credentials.
+The local beta now supports reviewed inclusion of individually selected Git-ignored text files. In Deep Source mode, leave **Honor .gitignore** on, enter exact project-relative paths, preview them, inspect their contents, then approve the selection. The engine checks the approved bytes again during capture. Turning **Honor .gitignore** off is a separate advanced option that can include other eligible ignored files without individual review.
 
 **Audit status:** Audit 01 (architecture and baseline integrity) was independently reconciled as **PASS WITH CONDITIONS**. It is not a general security certification or production release. The audit's source/publication boundary findings remain open for later sections. A tracked `/Backend/` ignore rule now reduces accidental staging, but Git ignore rules are not a confidentiality or distribution control.
 
@@ -88,6 +88,14 @@ The private Windows backend now annotates both exhaustive and compact trees with
 Owner-run Windows validation: **42 passed, 0 failed, 1 skipped** (symlink privileges unavailable). Live engine hashes were verified before and after installation, and actual workspace export acceptance was completed.
 
 Upstream comparisons are offline and may be stale. Coverage exceptions remain explicit. The public preview does not include the private backend.
+
+## Structure Map and commit tracking — December 6, 2026
+
+The local desktop opens on Structure Map. Generate a workspace map, then open `DEVELOPMENT-MAP.md`. The first Git-enabled scan establishes a baseline. Refresh the same scope to see which repositories changed HEAD, switched branch at the same commit, appeared or disappeared since the previous scan. The map links to a local report with up to five recent commit subjects, dates and hashes per repository. Commit subjects and the comparison snapshot stay outside the compact ZIP.
+
+Each selected directory has its own baseline. Choosing **Skip Git details** preserves the last local checkpoint for the next Git-enabled refresh. A changed HEAD can indicate new commits, a checkout or a history rewrite. Upstream status still uses cached local refs.
+
+The owner verified the December 6 host, local launcher and all three workflows on Windows before this commit-tracking update. The follow-up was exercised in a disposable workspace through the browser, local host and PowerShell engine.
 
 ## License and sharing
 

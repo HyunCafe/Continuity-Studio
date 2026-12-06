@@ -83,7 +83,7 @@
     results.textContent='Checking selected file paths and hashes without publishing a ZIP…';
     try{
       const review=await api('/api/deep/preview-ignored',{projectPath:p.path,pathsText});
-      if(state.mode!=='deep'||selectedProject()?.path!==review.projectPath||$('ignoredFilePaths').value!==pathsText){
+      if(state.mode!=='deep'||current().capture!=='source'||!current().honorGitIgnore||selectedProject()?.path!==review.projectPath||$('ignoredFilePaths').value!==pathsText){
         results.textContent='Project or selection changed during preview. Preview again.';return;
       }
       ignoredReview={projectPath:review.projectPath,pathsText,digest:review.digest,files:review.paths,
@@ -100,9 +100,9 @@
     const m=state.mode, s=current();
     $('advanced').hidden = m === 'organization';
     if(m === 'structure'){
-      $('advancedContent').innerHTML = `<label class="toggle-line" data-help="Lists folders without making the detailed file-by-file index. Useful for a quick overview."><input type="checkbox" data-setting="directoriesOnly" ${s.directoriesOnly?'checked':''}><span class="checkbox-copy"><b>Directories only</b><small>Skip the full file index</small></span></label><label class="toggle-line" data-help="Leaves out Git change-history details. Normally leave this off when preparing information for another AI session."><input type="checkbox" data-setting="noGit" ${s.noGit?'checked':''}><span class="checkbox-copy"><b>Skip Git details</b><small>Faster overview without branch and change information</small></span></label>`;
+      $('advancedContent').innerHTML = `<label class="toggle-line" data-help="Shows directories in the tree. The complete local file index is still generated."><input type="checkbox" data-setting="directoriesOnly" ${s.directoriesOnly?'checked':''}><span class="checkbox-copy"><b>Directories only</b><small>Hide files from the tree</small></span></label><label class="toggle-line" data-help="Leaves out Git change-history details. Normally leave this off when preparing information for another AI session."><input type="checkbox" data-setting="noGit" ${s.noGit?'checked':''}><span class="checkbox-copy"><b>Skip Git details</b><small>Faster overview without branch and change information</small></span></label>`;
     }else if(m === 'deep'){
-      $('advancedContent').innerHTML = `<label class="toggle-line" data-help="A .gitignore file lists things the project normally leaves out. Keeping this on helps avoid packing unnecessary or possibly private files; still review ZIPs before sharing."><input type="checkbox" data-setting="honorGitIgnore" ${s.honorGitIgnore?'checked':''}><span class="checkbox-copy"><b>Honor .gitignore</b><small>Recommended privacy-aware behavior</small></span></label><label class="toggle-line" data-help="Includes unfinished changes that have not yet been saved as a Git checkpoint. Helpful for continuing work in a new AI session."><input type="checkbox" data-setting="includeDiffs" ${s.includeDiffs?'checked':''}><span class="checkbox-copy"><b>Include Git diffs</b><small>Preserve uncommitted work in progress</small></span></label><div class="mini-grid"><label class="small-input" data-help="Limits the size of each file copied into the ZIP. Larger files may be skipped. MiB is similar to a megabyte.">Maximum file size (MiB)<input type="number" data-number="maxFileMB" value="${s.maxFileMB}" min="1" max="64" step="1"></label><label class="small-input" data-help="The most space the finished ZIP should use. A smaller limit is easier to share, but it may leave out files. MiB is similar to a megabyte.">Package budget (MiB)<input type="number" data-number="maxPackageMB" value="${s.maxPackageMB}" min="10" max="2048" step="1"></label></div>`;
+      $('advancedContent').innerHTML = `<label class="toggle-line" data-help="A .gitignore file lists things the project normally leaves out. Keeping this on helps avoid packing unnecessary or possibly private files; still review ZIPs before sharing."><input type="checkbox" data-setting="honorGitIgnore" ${s.honorGitIgnore?'checked':''}><span class="checkbox-copy"><b>Honor .gitignore</b><small>Recommended privacy-aware behavior</small></span></label><label class="toggle-line" data-help="Includes unfinished changes that have not yet been saved as a Git checkpoint. Helpful for continuing work in a new AI session."><input type="checkbox" data-setting="includeDiffs" ${s.includeDiffs?'checked':''}><span class="checkbox-copy"><b>Include Git diffs</b><small>Preserve uncommitted work in progress</small></span></label><div class="mini-grid"><label class="small-input" data-help="Limits the size of each file copied into the ZIP. Larger files may be skipped. MiB is similar to a megabyte.">Maximum file size (MiB)<input type="number" data-number="maxFileMB" value="${s.maxFileMB}" min="1" max="64" step="1"></label><label class="small-input" data-help="Limits the total source bytes copied before compression. Generated reports and Git data can add to the ZIP size.">Package budget (MiB)<input type="number" data-number="maxPackageMB" value="${s.maxPackageMB}" min="10" max="2048" step="1"></label></div>`;
     }else $('advancedContent').innerHTML='';
     $('advancedContent').querySelectorAll('[data-setting]').forEach(el => el.addEventListener('change', () => { if(el.dataset.setting==='honorGitIgnore')invalidateIgnoredReview();s[el.dataset.setting] = el.checked;updateIgnoredInclusionUi(); }));
     $('advancedContent').querySelectorAll('[data-number]').forEach(el => el.addEventListener('change', () => {
@@ -110,6 +110,11 @@
       s[el.dataset.number]=Number.isFinite(v) && v>=min && v<=max ? Math.round(v) : (el.dataset.number==='maxFileMB'?8:150);
       el.value=String(s[el.dataset.number]);
     }));
+  }
+  function updateRecentProject(){
+    const last=projects.find(p=>p.id===state.lastProject);
+    $('recentProject').hidden=!last;
+    if(last) $('recentProject').querySelector('span').textContent='Use last: '+last.name;
   }
   function renderMode(){
     const m=state.mode,s=current(),config=modes[m];
@@ -133,9 +138,7 @@
     if(m==='organization') $('sizeCheck').checked=s.sizes;
     updateIgnoredInclusionUi();
     $('previewButton').querySelector('span').textContent=desktop.enabled?({structure:'Generate structure map',organization:'Generate organization map',deep:'Create deep handoff'}[m]):config.button;
-    const last=projects.find(p=>p.id===state.lastProject);
-    $('recentProject').hidden=!last;
-    if(last) $('recentProject').querySelector('span').textContent='Use last: '+last.name;
+    updateRecentProject();
     $('projectSearch').value='';
     $('advanced').open=false;
     updateAdvanced();
@@ -222,7 +225,7 @@
     const tick=()=>{
       if(id!==state.runId || !state.busy)return;
       if(i<phases.length){r.stage=phases[i];r.events.push('[DEMO] '+phases[i]);i++;if(state.mode===m)updateResult();setTimeout(tick,330);}
-      else {r.status=outcome;r.stage='';r.events.push('[DEMO] Preview finished: '+outcome);state.busy=false;state.lastProject=project?project.id:state.lastProject;if(state.mode===m)updateResult();announce('Synthetic preview finished: '+outcome+'.');}
+      else {r.status=outcome;r.stage='';r.events.push('[DEMO] Preview finished: '+outcome);state.busy=false;if(needsProject()&&project){state.lastProject=project.id;updateRecentProject();}if(state.mode===m)updateResult();announce('Synthetic preview finished: '+outcome+'.');}
     };
     setTimeout(tick,180);
   }
@@ -248,7 +251,10 @@
     let html=`<div class="result-status ${esc(status)}" data-help="${esc({complete:'The output exists and its coverage report says it is complete.',incomplete:'The output exists but some information is missing. Read the notes before sharing.',unknown:'The app cannot confirm whether all expected information was captured.',failed:'The operation stopped with an error. Check the log.',cancelled:'The operation was interrupted and may have left temporary files.',running:'The real PowerShell operation is still working.'}[status]||'Review this result.')}"><div class="result-symbol">${icon(meta[2])}</div><div><h3>${esc(r.title||meta[0])}</h3><p>${esc(r.detail||meta[1])}</p><span class="mini-badge">${desktop.sandbox?"SANDBOX · REAL POWERSHELL":"LIVE POWERSHELL"} · ${esc(r.target)}</span></div></div>`;
     if((r.artifacts||[]).length){
       html+='<div class="result-divider"></div><h4 class="result-section-title">Verified outputs</h4>';
-      for(const a of r.artifacts){
+      const outputs=r.mode==='structure'
+        ? [...r.artifacts.filter(a=>a.name.endsWith('-MAP.md')), ...r.artifacts.filter(a=>!a.name.endsWith('-MAP.md'))]
+        : r.artifacts;
+      for(const a of outputs){
         html+=`<div class="artifact">${icon(a.name.endsWith('.zip')?'box':'map')}<span><b>${esc(a.name)}</b><small title="${esc(a.path)}">${esc(a.path)}</small></span><button type="button" class="small-action" data-open-artifact="${esc(a.path)}">Open</button></div>`;
       }
     }
@@ -283,6 +289,7 @@
       const info=await api('/api/bootstrap');
       if(!desktop.heartbeat)desktop.heartbeat=setInterval(()=>api('/api/ping').catch(()=>{}),25000);
       if(info.mode!=='live')return;  // Default desktop launch keeps UI in demo mode.
+      state.mode='structure';
       desktop.enabled=true;desktop.token=info.token;desktop.root=info.root;desktop.sandbox=info.testSandbox===true;
       desktop.ready=info.ready;desktop.issue=info.error||'';
       projects=[];state.lastProject=null;
@@ -327,7 +334,7 @@
     if(state.busy||ignoredPreviewBusy||!desktop.ready)return;
     const project=selectedProject();if(needsProject()&&!project)return;
     const m=state.mode,s={...current(),projectPath:needsProject()?project.path:''};
-    if(m==='deep'&&$('ignoredFilePaths').value.trim()){
+    if(m==='deep'&&s.capture==='source'&&s.honorGitIgnore&&$('ignoredFilePaths').value.trim()){
       const r=ignoredReview;
       if(!r||r.projectPath!==project.path||r.pathsText!==$('ignoredFilePaths').value||Date.now()>r.expiration){
         alert('Preview the exact ignored-file selection before generating a handoff.');return;
@@ -344,7 +351,7 @@
       invalidateIgnoredReview(); // One-use UI approval; backend also consumes it.
     }
     const target=project&&needsProject()?project.name:'Entire workspace';
-    const result={mode:m,status:'running',title:'Starting backend…',detail:'Launching PowerShell.',target,
+    const result={mode:m,projectId:needsProject()?project.id:null,status:'running',title:'Starting backend…',detail:'Launching PowerShell.',target,
                   artifacts:[],warnings:[],events:[],log:'',detailsOpen:false};
     state.busy=true;state.results[m]=result;updateResult();
     try{
@@ -370,7 +377,7 @@
       if(snapshot.status!=='running'){
         state.busy=false;
         if(snapshot.status==='complete'||snapshot.status==='incomplete'){
-          const p=selectedProject();if(p)state.lastProject=p.id;
+          if(result.projectId){state.lastProject=result.projectId;updateRecentProject();}
         }
         announce('Live operation '+snapshot.status+'.');
       }
@@ -476,7 +483,7 @@
     document.querySelectorAll('.nav-item').forEach(b=>b.addEventListener('click',()=>switchMode(b.dataset.mode)));
     document.querySelectorAll('[data-scope]').forEach(b=>b.addEventListener('click',()=>{if(state.busy)return;current().scope=b.dataset.scope;renderMode();}));
     document.querySelectorAll('[data-capture]').forEach(b=>b.addEventListener('click',()=>{if(state.busy)return;if(state.settings.deep.capture!==b.dataset.capture)invalidateIgnoredReview();state.settings.deep.capture=b.dataset.capture;renderMode();}));
-    $('recentProject').addEventListener('click',()=>{current().project=state.lastProject;$('projectSearch').value='';updateProjectList();});
+    $('recentProject').addEventListener('click',()=>{if(current().project!==state.lastProject)invalidateIgnoredReview();current().project=state.lastProject;$('projectSearch').value='';updateProjectList();});
     $('projectSearch').addEventListener('input',updateProjectList);
     $('taskNote').addEventListener('input',()=>{state.settings.deep.note=$('taskNote').value;$('noteCount').textContent=$('taskNote').value.length+' / 240';});
     $('ignoredFilePaths').addEventListener('input',invalidateIgnoredReview);

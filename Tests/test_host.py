@@ -42,14 +42,14 @@ if '-ListProjects' in argv:
  print('01-Learning/Alpha-Service');print('Beta-App');sys.exit(0)
 if 'Publish-Structure.ps1' in script:
  scope=arg('-Scope');prefix='DEVELOPMENT' if scope=='Workspace' else 'PROJECT-STRUCTURE'
- cov={'schema':'structure-map/1','fully_enumerated':scope=='Workspace','exceptions':[]}
+ cov={'schema':'structure-map/1','scan_finished':True,'fully_enumerated':scope=='Workspace','exceptions':[]}
  with zipfile.ZipFile(root/(prefix+'-HANDOFF.zip'),'w') as z:z.writestr('COVERAGE.json',json.dumps(cov))
  (root/(prefix+'-MAP.md')).write_text('# fixture map')
  (root/(prefix+'-TREE.txt')).write_text('fixture tree')
  print('UPDATED: '+str(root));sys.exit(0)
 if 'New-Organization-Audit.ps1' in script:
  scope=arg('-Scope');file=root/('DEVELOPMENT-ORGANIZATION-MAP.md' if scope=='Workspace' else 'PROJECT-ORGANIZATION-MAP.md')
- file.write_text('<!-- AI-Development-Continuity:organization-audit/1; generated report -->\\n- Fully enumerated: **'+ ('True' if scope=='Workspace' else 'False')+'**\\n')
+ file.write_text('<!-- AI-Development-Continuity:organization-audit/1; generated report -->\\n## Coverage and meaning\\n- Fully enumerated: **'+ ('True' if scope=='Workspace' else 'False')+'**\\n')
  print('ORGANIZATION AUDIT MAP: '+str(file));sys.exit(0)
 if 'New-Project-Deep-Handoff.ps1' in script:
  if '-PreviewIgnoredInclusion' in argv:
@@ -64,7 +64,10 @@ if 'New-Project-Deep-Handoff.ps1' in script:
  if '-IncludeIgnoredPathsText' in argv and '-ApproveIgnoredDigest' not in argv:sys.exit(4)
  dest=root/'00-Shared-Guides'/'AI-Development-Continuity'/'Reports'/'Deep-Handoff'/'fixture';dest.mkdir(parents=True,exist_ok=True)
  zipname=dest/'Latest.zip';cov={'schema':'ai-project-handoff-2','safe_to_resume':arg('-Mode')=='Source','mode':arg('-Mode'),'blockers':[],'unknowns':['Contents not enumerated: .git']}
- with zipfile.ZipFile(zipname,'w') as z:z.writestr('COVERAGE.json',json.dumps(cov))
+ with zipfile.ZipFile(zipname,'w') as z:
+  z.writestr('COVERAGE.json',json.dumps(cov));z.writestr('START-HERE.md','Fixture')
+ (dest/'Latest-COVERAGE.json').write_text(json.dumps(cov),encoding='utf-8')
+ (dest/'Latest-START-HERE.md').write_text('Fixture',encoding='utf-8')
  print('GIT: reading state');print('ZIP: '+str(zipname));sys.exit(0)
 sys.exit(8)
 ''',encoding='utf-8')
@@ -330,6 +333,9 @@ sys.exit(8)
               'unknowns':['Contents not enumerated: .git'] if unknowns is None else unknowns}
         with zipfile.ZipFile(path,'w') as za:
             za.writestr('COVERAGE.json',json.dumps(data))
+            za.writestr('START-HERE.md','Fixture')
+        (dest/'Latest-COVERAGE.json').write_text(json.dumps(data),encoding='utf-8')
+        (dest/'Latest-START-HERE.md').write_text('Fixture',encoding='utf-8')
         return host.status_from_coverage('deep',self.root,'project',['ZIP: '+str(path)],0,time.time())
 
     def test_expected_git_folder_exclusion_is_informational(self):
@@ -357,6 +363,39 @@ sys.exit(8)
     def test_exit_zero_no_files_is_unknown(self):
         v=host.status_from_coverage('deep',self.root,'project',[],0,time.time())
         self.assertEqual('unknown',v['status'])
+
+    def test_large_organization_report_uses_its_coverage_footer(self):
+        file = self.root / 'DEVELOPMENT-ORGANIZATION-MAP.md'
+        file.write_text('<!-- AI-Development-Continuity:organization-audit/1; generated report -->\n'
+                        + 'directory entry\n' * 140000
+                        + '## Coverage and meaning\n- Fully enumerated: **False**\n')
+        result = host.status_from_coverage('organization', self.root, 'workspace', [], 0, time.time())
+        self.assertEqual('incomplete', result['status'])
+
+    def test_structure_requires_fresh_companions_and_requested_git_metadata(self):
+        outputs = host.map_outputs('structure', self.root, 'workspace')
+        for p in outputs[1:]:
+            p.write_text('prior')
+        prior = {p: host.file_identity(p) for p in outputs}
+        data = dict(schema='structure-map/1', scan_finished=True, fully_enumerated=True,
+                    git_metadata_requested=True, git_metadata_complete=False)
+        with zipfile.ZipFile(outputs[0], 'w') as z:
+            z.writestr('COVERAGE.json', json.dumps(data))
+        result = host.status_from_coverage('structure', self.root, 'workspace', [], 0, time.time(), prior)
+        self.assertEqual('incomplete', result['status'])
+        self.assertEqual([outputs[0].name], [a['name'] for a in result['artifacts']])
+        self.assertIn('Git metadata', ' '.join(result['warnings']))
+        self.assertIn(outputs[1].name, ' '.join(result['warnings']))
+
+    def test_stale_deep_sidecars_are_withheld(self):
+        result = self._realistic_deep_coverage()
+        archive = Path(result['artifacts'][0]['path'])
+        (archive.parent / 'Latest-START-HERE.md').write_text('older capture')
+        (archive.parent / 'Latest-COVERAGE.json').unlink()
+        result = host.status_from_coverage('deep', self.root, 'project', ['ZIP: ' + str(archive)], 0, time.time())
+        self.assertEqual('complete', result['status'])  # authoritative source ZIP
+        self.assertEqual(['Latest.zip'], [a['name'] for a in result['artifacts']])
+        self.assertEqual(2, len(result['warnings']))
 
     def test_bad_schema_unknown(self):
         file=self.root/'DEVELOPMENT-HANDOFF.zip'

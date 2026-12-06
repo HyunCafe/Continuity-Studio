@@ -160,8 +160,40 @@ def expected_git_admin_exclusion(value: object) -> bool:
     return isinstance(value, str) and value.strip().casefold() == 'contents not enumerated: .git'
 
 
+def map_outputs(kind, root, scope):
+    if kind == 'structure':
+        stem = 'DEVELOPMENT' if scope == 'workspace' else 'PROJECT-STRUCTURE'
+        return [root / (stem + suffix) for suffix in ('-HANDOFF.zip', '-MAP.md', '-TREE.txt')]
+    if kind == 'organization':
+        stem = 'DEVELOPMENT' if scope == 'workspace' else 'PROJECT'
+        return [root / (stem + '-ORGANIZATION-MAP.md')]
+    return []
+
+
+def file_identity(path):
+    try:
+        stat = path.stat()
+        return stat.st_dev, stat.st_ino, stat.st_size, stat.st_mtime_ns, stat.st_ctime_ns
+    except FileNotFoundError:
+        return None
+
+
+def matches_zip_member(archive, member, path):
+    try:
+        entry = archive.getinfo(member)
+        if entry.file_size != path.stat().st_size:
+            return False
+        with archive.open(entry) as packaged, path.open('rb') as published:
+            while block := packaged.read(65536):
+                if published.read(len(block)) != block:
+                    return False
+            return not published.read(1)
+    except (KeyError, OSError, ValueError, zipfile.BadZipFile):
+        return False
+
+
 def status_from_coverage(kind: str, root: Path, scope: str, lines: list[str], exitcode: int,
-                         started: float):
+                         started: float, prior=None):
     """Never claim coverage is complete based solely on exit status."""
     result = dict(status='unknown', title='Finished, but coverage is unverified.',
                   detail='Review the diagnostic log.', artifacts=[], warnings=[])
@@ -169,15 +201,21 @@ def status_from_coverage(kind: str, root: Path, scope: str, lines: list[str], ex
         result.update(status='failed', title=f'Operation failed (exit {exitcode}).',
                       detail='See the log for the backend error. Any prior outputs may still exist.')
         return result
-    paths: list[Path] = []
+    paths = map_outputs(kind, root, scope)
+
+    def current(path):
+        if redirected(path, root) or not under(path, root) or not path.is_file():
+            return False
+        if prior is not None and path in prior:
+            return file_identity(path) != prior[path]
+        return path.stat().st_mtime >= started - 3
+
+    if paths and not current(paths[0]):
+        result['warnings'] = ['The primary report is missing or was not refreshed by this run.']
+        return result
     if kind == 'structure':
-        prefix = 'DEVELOPMENT' if scope == 'workspace' else 'PROJECT-STRUCTURE'
-        file = root / (prefix + '-HANDOFF.zip')
-        if not file.exists() or file.stat().st_mtime < started - 3:
-            return result
-        coverage = read_zip_coverage(file)
-        paths = [file, root / (prefix + '-MAP.md'), root / (prefix + '-TREE.txt')]
-        if not isinstance(coverage, dict) or coverage.get('schema') != 'structure-map/1':
+        coverage = read_zip_coverage(paths[0])
+        if not isinstance(coverage, dict) or coverage.get('schema') != 'structure-map/1' or coverage.get('scan_finished') is not True:
             result['warnings'] = ['COVERAGE.json missing or unexpected inside handoff ZIP']
         else:
             complete = coverage.get('fully_enumerated') is True
@@ -185,23 +223,38 @@ def status_from_coverage(kind: str, root: Path, scope: str, lines: list[str], ex
                           title='Structure map created.' if complete else 'Structure map needs review.',
                           detail='Coverage fully enumerated.' if complete else 'Some paths were skipped; inspect COVERAGE.json.')
             result['warnings'] = [str(x)[:300] for x in coverage.get('exceptions', [])[:8]] if isinstance(coverage.get('exceptions'),list) else []
+            if coverage.get('git_metadata_requested') is True and coverage.get('git_metadata_complete') is not True:
+                result.update(status='incomplete', title='Structure map needs review.',
+                              detail='Requested Git metadata is incomplete. Inspect COVERAGE.json.')
+                result['warnings'].insert(0, 'Some requested Git metadata is unavailable.')
+        missing = [p.name for p in paths[1:] if not current(p)]
+        if missing:
+            if result['status'] == 'complete':
+                result.update(status='incomplete', title='Structure map needs review.',
+                              detail='The ZIP is available. Some companion outputs were not refreshed.')
+            result['warnings'].append('Missing or unchanged: ' + ', '.join(missing))
+        paths = [p for p in paths if current(p)]
     elif kind == 'organization':
-        file = root / ('DEVELOPMENT-ORGANIZATION-MAP.md' if scope == 'workspace' else 'PROJECT-ORGANIZATION-MAP.md')
-        if not file.is_file() or file.stat().st_mtime < started - 3:
-            return result
-        paths = [file]
-        raw = file.read_text(encoding='utf-8-sig', errors='replace')[:2*1024*1024]
-        if not raw.startswith('<!-- AI-Development-Continuity:organization-audit/1; generated report -->'):
+        with paths[0].open(encoding='utf-8-sig', errors='replace') as stream:
+            signed = stream.readline().rstrip() == '<!-- AI-Development-Continuity:organization-audit/1; generated report -->'
+            match = None
+            if signed:
+                for line in stream:
+                    if line.rstrip() == '## Coverage and meaning':
+                        break
+                for line in stream:
+                    match = re.match(r'^- Fully enumerated:\s*\*{0,2}(True|False)\b', line, re.I)
+                    if match:
+                        break
+        if not signed:
             result['warnings'] = ['Report signature missing; coverage cannot be verified.']
+        elif match:
+            complete = match.group(1).lower() == 'true'
+            result.update(status='complete' if complete else 'incomplete',
+                          title='Organization map created.' if complete else 'Organization map needs review.',
+                          detail='Directory coverage verified.' if complete else 'Some paths were skipped; inspect the report.')
         else:
-            match = re.search(r'- Fully enumerated:\s*\*{0,2}(True|False)\*{0,2}', raw, re.I)
-            if match:
-                complete = match.group(1).lower() == 'true'
-                result.update(status='complete' if complete else 'incomplete',
-                              title='Organization map created.' if complete else 'Organization map needs review.',
-                              detail='Directory coverage verified.' if complete else 'Some paths were skipped; inspect the report.')
-            else:
-                result['warnings'] = ['Cannot interpret coverage section in organization report.']
+            result['warnings'] = ['Cannot interpret coverage section in organization report.']
     else:
         matches = [re.match(r'^ZIP:\s*(.+?)\s*$', l) for l in lines]
         marked = [m.group(1) for m in matches if m]
@@ -209,16 +262,19 @@ def status_from_coverage(kind: str, root: Path, scope: str, lines: list[str], ex
             return result
         file = Path(marked[-1])
         tool = root / TOOL_REL / 'Reports' / 'Deep-Handoff'
-        if not under(file, tool) or not file.is_file() or redirected(file, root) or file.stat().st_mtime < started - 3:
+        if file.name != 'Latest.zip' or not under(file, tool) or not current(file):
             result['warnings'] = ['Backend ZIP path missing, stale, or outside expected report folder.']
             return result
-        paths = [file, file.parent / 'Latest-START-HERE.md', file.parent / 'Latest-COVERAGE.json']
+        paths = [file]
         coverage = read_zip_coverage(file)
-        if not isinstance(coverage, dict) or coverage.get('schema') != 'ai-project-handoff-2':
+        if (not isinstance(coverage, dict) or coverage.get('schema') != 'ai-project-handoff-2'
+                or coverage.get('mode') not in ('Context', 'Source')
+                or type(coverage.get('safe_to_resume')) is not bool
+                or not all(isinstance(coverage.get(k), list) for k in ('blockers', 'unknowns'))):
             result['warnings'] = ['ZIP coverage metadata missing or unexpected.']
         else:
-            blockers = coverage.get('blockers') if isinstance(coverage.get('blockers'), list) else []
-            unknowns = coverage.get('unknowns') if isinstance(coverage.get('unknowns'), list) else []
+            blockers = coverage['blockers']
+            unknowns = coverage['unknowns']
             # An ordinary Git repository always has .git, which rc9 excludes
             # from recursive inventory intentionally. Git state is captured via
             # Git commands instead. This exact benign notice does not make an
@@ -227,7 +283,7 @@ def status_from_coverage(kind: str, root: Path, scope: str, lines: list[str], ex
             material_unknowns = [x for x in unknowns if not expected_git_admin_exclusion(x)]
             expected_git_note = len(material_unknowns) != len(unknowns)
             safe = coverage.get('safe_to_resume') is True
-            complete = safe and not blockers and not material_unknowns
+            complete = safe and coverage['mode'] == 'Source' and not blockers and not material_unknowns
             if complete:
                 detail = ('Backend reports safe to resume; internal .git files were deliberately excluded.'
                           if expected_git_note else 'Backend reports safe to resume.')
@@ -241,6 +297,16 @@ def status_from_coverage(kind: str, root: Path, scope: str, lines: list[str], ex
             result['warnings'] = [str(x)[:300] for x in (blockers + material_unknowns)[:8]]
             if not complete and not result['warnings']:
                 result['warnings'] = ['Backend did not mark this handoff safe to resume. Inspect COVERAGE.json.']
+            # The ZIP is authoritative. Sidecars are best effort and may still
+            # contain another run's bytes after an interrupted refresh.
+            with zipfile.ZipFile(file) as archive:
+                for member in ('START-HERE.md', 'COVERAGE.json'):
+                    sidecar = file.parent / ('Latest-' + member)
+                    if (not redirected(sidecar, root) and sidecar.is_file()
+                            and matches_zip_member(archive, member, sidecar)):
+                        paths.append(sidecar)
+                    else:
+                        result['warnings'].append(f'{sidecar.name} is missing or differs. Use {member} inside Latest.zip.')
     result['artifacts'] = [dict(name=p.name, path=str(p)) for p in paths if p.is_file() and not redirected(p, root) and under(p, root)]
     return result
 
@@ -492,6 +558,7 @@ class AppHost:
             name = re.sub(r'[^A-Za-z0-9_-]', '-', kind+'-'+(project or 'workspace'))[:60]
             file = self.log_dir / (dt.datetime.now().strftime('%Y%m%d-%H%M%S-%f')+'-'+name+'.log')
             self.job = RunJob(kind,scope,argv,self.root,file)
+            self.job.prior_outputs = {p: file_identity(p) for p in map_outputs(kind, self.root, scope)}
             self.authorized_paths = set()
             t = threading.Thread(target=self.run_worker,args=(self.job,project),daemon=True)
             self.job.worker_thread = t
@@ -500,7 +567,7 @@ class AppHost:
 
     def run_worker(self, job: RunJob, project: str):
         flags = subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0
-        lines = []
+        lines = collections.deque(maxlen=100)
         try:
             old = sorted(self.log_dir.glob('*.log'),key=lambda x:x.stat().st_mtime, reverse=True)
             for p in old[LOG_KEEP:]:
@@ -528,13 +595,13 @@ class AppHost:
                     for line in proc.stdout:
                         text = line.rstrip('\r\n')
                         job.add(text)
-                        if len(lines)<20000:
+                        if text.startswith('ZIP:'):
                             lines.append(text)
                         if log.tell()<16*1024*1024:
                             log.write(text+'\n');log.flush()
                 code=proc.wait()
-            verdict = status_from_coverage(job.kind, job.root, job.scope, lines, code,job.started)
-            with job.lock:
+            verdict = status_from_coverage(job.kind, job.root, job.scope, lines, code,job.started, job.prior_outputs)
+            with self.lock, job.lock:
                 if job.cancel_requested:
                     job.status='cancelled'
                     job.title='Operation interrupted by user.'
@@ -545,14 +612,16 @@ class AppHost:
                     job.warnings=verdict['warnings']
                     job.artifacts=verdict['artifacts']
                 job.exitcode=code
-            with self.lock:
                 self.authorized_paths = {str(Path(p['path']).resolve()) for p in job.artifacts}
                 self.authorized_paths.add(str(job.log_path.resolve()))
                 self.authorized_paths.add(str(job.log_path.parent.resolve()))
-            if project and job.status in ('complete','incomplete'):
-                tmp=self.last_project_file.with_suffix('.tmp')
-                tmp.write_text(json.dumps(dict(project=project)),encoding='utf-8')
-                tmp.replace(self.last_project_file)
+                if project and job.status in ('complete','incomplete'):
+                    try:
+                        tmp=self.last_project_file.with_suffix('.tmp')
+                        tmp.write_text(json.dumps(dict(project=project)),encoding='utf-8')
+                        tmp.replace(self.last_project_file)
+                    except OSError:
+                        job.warnings.append('Could not save the last project selection.')
         except Exception as exc:
             with job.lock:
                 job.status='failed';job.title='Desktop host could not complete the operation.'

@@ -29,7 +29,7 @@ For each section: **GPT primary source audit → independent Qwen4-Max audit →
 
 ## Intentional limitations and carry-forward
 
-- **Private source approval:** Honor Git-ignore remains enabled. The GUI asks for exact project-relative paths and a preview/consent step; filenames are shown, not file contents. Approval is one-use/short-lived in the host and digest/source-hash bound in the engine. User must inspect all selected file contents and the final ZIP. No directory-wide or automatic private inclusion.
+- **Private source approval:** The reviewed-path workflow requires Honor Git-ignore to stay enabled. The separate advanced override can include other eligible ignored files. The GUI asks for exact project-relative paths and a preview/consent step; filenames are shown, not file contents. Approval is one-use/short-lived in the host and digest/source-hash bound in the engine. User must inspect all selected file contents and the final ZIP. The reviewed-path field accepts individual files.
 - **Scope of end-to-end testing:** The real ZIP acceptance used a disposable benign fixture. It is evidence that this workflow can work, **not proof that every ignored source or private project can be fully captured, nor proof of perfect secret detection**.
 - **Omission/readiness:** The corrected engine reports material omissions and modified instructions for review. A successful export alone is not a guarantee of completeness or safety for every project.
 - **Later audits:** Q01-001/006/007/009/010 (private/public backend trust, release boundary and licensing) remain open for 05/08/09; raw historical Organization suite evidence belongs to 04; broader privacy and path threat modeling belongs to 06.
