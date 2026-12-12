@@ -122,8 +122,14 @@ class BrowserIntegration(unittest.TestCase):
         p.locator('#ignoredFilePaths').fill('src/private.py')
         p.locator('[data-capture="context"]').click()
         self.assertTrue(p.locator('#ignoredInclusionDetails').is_hidden())
+        diffs = p.locator('[data-setting="includeDiffs"]')
+        self.assertTrue(diffs.is_disabled())
+        self.assertFalse(diffs.is_checked())
         p.locator('#previewButton').click()
         self.expect(p.locator('#resultBody')).to_contain_text('Context-only', timeout=12000)
+        self.assertIn('-NoDiffs', self.b.h.job.args)
+        p.locator('[data-capture="source"]').click()
+        self.assertTrue(diffs.is_checked() and diffs.is_enabled())
         self.assertNotIn('-IncludeIgnoredPathsText', self.b.h.job.args)
 
     def test_workspace_run_preserves_last_actual_project(self):
@@ -139,6 +145,20 @@ class BrowserIntegration(unittest.TestCase):
         self.expect(p.locator('#resultBody')).to_contain_text('Structure map created', timeout=12000)
         p.locator('[data-mode="deep"]').click()
         self.expect(p.locator('#recentProject')).to_contain_text('Beta-App')
+
+        self.assertEqual(p.locator('[data-open-artifact]').count(), 0)
+
+    def test_discovery_failure_does_not_disable_workspace(self):
+        p = self.page
+        p.route('**/api/projects', lambda route: route.fulfill(status=422, json={'error':'Discovery timed out'}))
+        p.reload()
+        self.expect(p.locator('.preview-label')).to_contain_text('LIVE WINDOWS')
+        p.locator('[data-mode="deep"]').click()
+        self.expect(p.locator('#projectCount')).to_contain_text('unavailable')
+        self.assertTrue(p.locator('#previewButton').is_disabled())
+        p.locator('[data-mode="structure"]').click()
+        p.locator('#previewButton').click()
+        self.expect(p.locator('#resultBody')).to_contain_text('Structure map created', timeout=12000)
 
     def test_missing_backend_disabled(self):
         p=self.page

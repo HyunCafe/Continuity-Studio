@@ -364,6 +364,15 @@ sys.exit(8)
         v=host.status_from_coverage('deep',self.root,'project',[],0,time.time())
         self.assertEqual('unknown',v['status'])
 
+    def test_partial_size_totals_need_review_even_with_full_directory_coverage(self):
+        file = self.root / 'DEVELOPMENT-ORGANIZATION-MAP.md'
+        file.write_text('<!-- AI-Development-Continuity:organization-audit/1; generated report -->\n'
+                        '## Coverage and meaning\n- Fully enumerated: **True**\n'
+                        '- Observed file bytes across source indexes: 100; metadata size lookup failures: 2.\n')
+        result = host.status_from_coverage('organization', self.root, 'workspace', [], 0, time.time())
+        self.assertEqual('incomplete', result['status'])
+        self.assertIn('2', ' '.join(result['warnings']))
+
     def test_large_organization_report_uses_its_coverage_footer(self):
         file = self.root / 'DEVELOPMENT-ORGANIZATION-MAP.md'
         file.write_text('<!-- AI-Development-Continuity:organization-audit/1; generated report -->\n'
@@ -430,6 +439,17 @@ sys.exit(8)
 
     def test_bootstrap_reports_live(self):
         v=self.h.bootstrap();self.assertEqual('live',v['mode']);self.assertTrue(v['ready']);self.assertEqual(43,len(v['token']))
+
+    def test_disconnected_browser_does_not_trigger_a_second_response(self):
+        from unittest.mock import Mock
+        handler = Mock()
+        handler.wfile.write.side_effect = BrokenPipeError()
+        host.Handler.send_json(handler, {'projects': []})
+        self.assertIs(handler.close_connection, True)
+        handler.wfile.write.assert_called_once()
+        handler.wfile.write.side_effect = OSError('other write failure')
+        with self.assertRaises(OSError):
+            host.Handler.send_json(handler, {'projects': []})
 
     def test_http_auth_origin_and_assets(self):
         s=host.Server(self.h)

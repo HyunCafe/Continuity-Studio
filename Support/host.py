@@ -238,21 +238,28 @@ def status_from_coverage(kind: str, root: Path, scope: str, lines: list[str], ex
         with paths[0].open(encoding='utf-8-sig', errors='replace') as stream:
             signed = stream.readline().rstrip() == '<!-- AI-Development-Continuity:organization-audit/1; generated report -->'
             match = None
+            size_errors = 0
             if signed:
                 for line in stream:
                     if line.rstrip() == '## Coverage and meaning':
                         break
                 for line in stream:
-                    match = re.match(r'^- Fully enumerated:\s*\*{0,2}(True|False)\b', line, re.I)
-                    if match:
-                        break
+                    if not match:
+                        match = re.match(r'^- Fully enumerated:\s*\*{0,2}(True|False)\b', line, re.I)
+                    sizes = re.search(r'metadata size lookup failures: (\d{1,20})\.', line)
+                    if sizes:
+                        size_errors = int(sizes.group(1))
         if not signed:
             result['warnings'] = ['Report signature missing; coverage cannot be verified.']
         elif match:
-            complete = match.group(1).lower() == 'true'
+            enumerated = match.group(1).lower() == 'true'
+            complete = enumerated and not size_errors
+            if size_errors:
+                result['warnings'].append(f'Missing file sizes: {size_errors}. Byte totals are partial.')
             result.update(status='complete' if complete else 'incomplete',
                           title='Organization map created.' if complete else 'Organization map needs review.',
-                          detail='Directory coverage verified.' if complete else 'Some paths were skipped; inspect the report.')
+                          detail='Directory coverage verified.' if complete else (
+                              'Some paths were skipped. Inspect the report.' if not enumerated else 'Byte totals are partial.'))
         else:
             result['warnings'] = ['Cannot interpret coverage section in organization report.']
     else:
@@ -474,7 +481,7 @@ class AppHost:
             a.extend(['-Project',rel,'-Mode','Source' if cap=='source' else 'Context','-NonInteractive','-NoOpen'])
             if note.strip(): a.extend(['-Note',note.strip()])
             if settings.get('honorGitIgnore') is False: a.append('-HonorGitIgnore:$false')
-            if settings.get('includeDiffs') is False: a.append('-NoDiffs')
+            if cap == 'context' or settings.get('includeDiffs') is False: a.append('-NoDiffs')
             for field,sw,low,high,default in (
                 ('maxFileMB','-MaxFileMB',1,64,8), ('maxPackageMB','-MaxPackageMB',10,2048,150)):
                 v = settings.get(field,default)
@@ -695,7 +702,14 @@ class Handler(BaseHTTPRequestHandler):
     def send_json(self,obj,status=200):
         data=json.dumps(obj,ensure_ascii=False).encode('utf-8')
         self.send_response(status)
-        self.headers_common();self.send_header('Content-Length',str(len(data)));self.end_headers();self.wfile.write(data)
+        self.headers_common()
+        self.send_header('Content-Length',str(len(data)))
+        try:
+            self.end_headers()
+            self.wfile.write(data)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            # A reload can close the request while project discovery is running.
+            self.close_connection = True
 
     def valid_host(self):
         expected='127.0.0.1:'+str(self.server.server_port)

@@ -19,7 +19,7 @@
     deep:{title:'Deep Project Handoff', description:"Package a project's source, documentation and working context for another AI session.", category:'Project-specific', button:'Preview handoff', output:['Latest.zip','Latest-START-HERE.md','Latest-COVERAGE.json']}
   });
   const $ = id => document.getElementById(id);
-  const desktop = { enabled:false, ready:false, sandbox:false, token:'', root:'', cursor:0, timer:null, issue:'', heartbeat:null };
+  const desktop = { enabled:false, ready:false, sandbox:false, token:'', root:'', cursor:0, timer:null, issue:'', discoveryIssue:'', heartbeat:null };
   let ignoredReview=null;
   let ignoredPreviewBusy=false;
 
@@ -46,6 +46,12 @@
   };
   function updateProjectList(){
     if (!needsProject()) return;
+    if(desktop.discoveryIssue){
+      $('projectCount').textContent='Project list unavailable';
+      $('projectList').textContent=desktop.discoveryIssue;
+      $('selectedProjectText').textContent='Reload to retry. Workspace maps are still available.';
+      return;
+    }
     const q = $('projectSearch').value.trim().toLocaleLowerCase();
     const filtered = projects.filter(p => (p.name+' '+p.path+' '+p.type).toLocaleLowerCase().includes(q));
     $('projectCount').textContent = `${filtered.length} of ${projects.length} ${desktop.enabled?'discovered':'fictional'} projects`;
@@ -102,7 +108,7 @@
     if(m === 'structure'){
       $('advancedContent').innerHTML = `<label class="toggle-line" data-help="Shows directories in the tree. The complete local file index is still generated."><input type="checkbox" data-setting="directoriesOnly" ${s.directoriesOnly?'checked':''}><span class="checkbox-copy"><b>Directories only</b><small>Hide files from the tree</small></span></label><label class="toggle-line" data-help="Leaves out Git change-history details. Normally leave this off when preparing information for another AI session."><input type="checkbox" data-setting="noGit" ${s.noGit?'checked':''}><span class="checkbox-copy"><b>Skip Git details</b><small>Faster overview without branch and change information</small></span></label>`;
     }else if(m === 'deep'){
-      $('advancedContent').innerHTML = `<label class="toggle-line" data-help="A .gitignore file lists things the project normally leaves out. Keeping this on helps avoid packing unnecessary or possibly private files; still review ZIPs before sharing."><input type="checkbox" data-setting="honorGitIgnore" ${s.honorGitIgnore?'checked':''}><span class="checkbox-copy"><b>Honor .gitignore</b><small>Recommended privacy-aware behavior</small></span></label><label class="toggle-line" data-help="Includes unfinished changes that have not yet been saved as a Git checkpoint. Helpful for continuing work in a new AI session."><input type="checkbox" data-setting="includeDiffs" ${s.includeDiffs?'checked':''}><span class="checkbox-copy"><b>Include Git diffs</b><small>Preserve uncommitted work in progress</small></span></label><div class="mini-grid"><label class="small-input" data-help="Limits the size of each file copied into the ZIP. Larger files may be skipped. MiB is similar to a megabyte.">Maximum file size (MiB)<input type="number" data-number="maxFileMB" value="${s.maxFileMB}" min="1" max="64" step="1"></label><label class="small-input" data-help="Limits the total source bytes copied before compression. Generated reports and Git data can add to the ZIP size.">Package budget (MiB)<input type="number" data-number="maxPackageMB" value="${s.maxPackageMB}" min="10" max="2048" step="1"></label></div>`;
+      $('advancedContent').innerHTML = `<label class="toggle-line" data-help="A .gitignore file lists things the project normally leaves out. Keeping this on helps avoid packing unnecessary or possibly private files; still review ZIPs before sharing."><input type="checkbox" data-setting="honorGitIgnore" ${s.honorGitIgnore?'checked':''}><span class="checkbox-copy"><b>Honor .gitignore</b><small>Recommended privacy-aware behavior</small></span></label><label class="toggle-line" data-help="Source mode can include uncommitted code in Git patches. Context only always omits patches."><input type="checkbox" data-setting="includeDiffs" ${s.capture==='context'?'disabled':s.includeDiffs?'checked':''}><span class="checkbox-copy"><b>Include Git diffs</b><small>${s.capture==='context'?'Available in Source mode':'Preserve uncommitted work in progress'}</small></span></label><div class="mini-grid"><label class="small-input" data-help="Limits the size of each file copied into the ZIP. Larger files may be skipped. MiB is similar to a megabyte.">Maximum file size (MiB)<input type="number" data-number="maxFileMB" value="${s.maxFileMB}" min="1" max="64" step="1"></label><label class="small-input" data-help="Limits the total source bytes copied before compression. Generated reports and Git data can add to the ZIP size.">Package budget (MiB)<input type="number" data-number="maxPackageMB" value="${s.maxPackageMB}" min="10" max="2048" step="1"></label></div>`;
     }else $('advancedContent').innerHTML='';
     $('advancedContent').querySelectorAll('[data-setting]').forEach(el => el.addEventListener('change', () => { if(el.dataset.setting==='honorGitIgnore')invalidateIgnoredReview();s[el.dataset.setting] = el.checked;updateIgnoredInclusionUi(); }));
     $('advancedContent').querySelectorAll('[data-number]').forEach(el => el.addEventListener('change', () => {
@@ -133,7 +139,7 @@
       document.querySelectorAll('[data-capture]').forEach(b=>b.setAttribute('aria-pressed',String(s.capture===b.dataset.capture)));
       $('taskNote').value=s.note;
       $('noteCount').textContent=`${s.note.length} / 240`;
-      $('captureHelp').textContent=s.capture==='source'?'Includes source, relevant documentation and Git context.':'Omits implementation source; unsuitable as a complete coding handoff.';
+      $('captureHelp').textContent=s.capture==='source'?'Includes source, relevant documentation and Git context.':'No Git patches. Documents and configuration may contain code or private details.';
     }
     if(m==='organization') $('sizeCheck').checked=s.sizes;
     updateIgnoredInclusionUi();
@@ -157,6 +163,7 @@
     return result[status] || result.incomplete;
   }
   function resultHtml(r){
+    if(!r && desktop.discoveryIssue && needsProject())return '<div class="result-empty"><h3>Project list unavailable</h3><p>Reload to retry or generate a workspace map.</p></div>';
     if(!r) return desktop.enabled ? `<div class="result-empty"><div class="empty-illustration">${icon('box')}</div><h3>${desktop.ready?'Ready to generate':'Backend unavailable'}</h3><p>${esc(desktop.ready?'Choose a workflow and generate a real output using the existing PowerShell scripts.':desktop.issue)}</p><small>${desktop.ready?'Results are checked against generated reports; no simulated results.':'Existing rc9 installation is not modified.'}</small></div>` : `<div class="result-empty"><div class="empty-illustration">${icon('box')}</div><h3>Ready to preview</h3><p>Select the capture options, then preview how a completion result would appear.</p><small>No actual files are created in this UI study.</small></div>`;
     if(desktop.enabled) return liveResultHtml(r);
     const status=outcomeSummary(r.status,r.mode);
@@ -299,7 +306,7 @@
       if(small)small.textContent=desktop.sandbox?'SANDBOX TEST ROOT':'LIVE DEVELOPMENT ROOT';
       const rootLabel=document.querySelector('.workspace-mini b');
       if(rootLabel){rootLabel.textContent=info.root;rootLabel.title=info.root;}
-      document.querySelector('.sidebar-bottom p').textContent=desktop.sandbox?'These are real rc9 scripts, but only fictional sandbox project files are used.':'Existing PowerShell engines are invoked only when you choose Generate.';
+      document.querySelector('.sidebar-bottom p').textContent=desktop.sandbox?'These are real rc9 scripts, but only fictional sandbox project files are used.':'PowerShell lists projects at startup. Generate creates the selected report.';
       document.querySelector('.preview-label').textContent=desktop.sandbox?'SANDBOX · REAL ENGINES':'LIVE WINDOWS BETA';
       const footer=document.querySelector('.statusbar');
       if(footer){footer.children[0].textContent=desktop.sandbox?'DISPOSABLE SANDBOX · UNMODIFIED RC9 ENGINES':'LIVE MODE · EXISTING RC9 BACKEND';footer.children[1].textContent=info.root;footer.children[1].title=info.root;
@@ -309,12 +316,20 @@
       const expl=document.querySelector('.panel-footer > p');
       if(expl)expl.textContent=desktop.sandbox?'Runs copied rc9 scripts against your synthetic test project only.':'Generates actual output using the installed PowerShell engine.';
       const h=document.querySelector('.panel-heading.result-header h2');if(h)h.textContent='Execution status';
+      document.querySelector('.panel.results').setAttribute('aria-label','Execution status and output');
       const hp=document.querySelector('.panel-heading.result-header p');if(hp)hp.textContent='Actual backend progress and coverage';
       document.querySelector('.result-tools').hidden=true;
       state.results={structure:null,organization:null,deep:null};
       renderMode();
       if(!desktop.ready){announce('PowerShell backend unavailable. '+desktop.issue);return;}
-      const discovered=await api('/api/projects');
+      let discovered;
+      try{discovered=await api('/api/projects');}
+      catch(e){
+        desktop.discoveryIssue=e.message || 'Project discovery failed.';
+        updateProjectList();
+        announce('Project list unavailable. Workspace maps are still available.');
+        return;
+      }
       projects=(discovered.projects||[]).map(p=>({...p,id:p.path}));
       if(info.lastProject && projects.some(p=>p.id===info.lastProject)){
         state.lastProject=info.lastProject;
@@ -356,6 +371,8 @@
     state.busy=true;state.results[m]=result;updateResult();
     try{
       const initial=await api('/api/run',{mode:m,settings:s});
+      // A new job replaces the host's list of files authorized for opening.
+      for(const mode of Object.keys(state.results))if(mode!==m)state.results[mode]=null;
       result.log=initial.log;
       desktop.cursor=0;
       await pollLive(m,result);
@@ -381,7 +398,11 @@
         }
         announce('Live operation '+snapshot.status+'.');
       }
-      if(state.mode===m)updateResult();
+      if(state.mode===m){
+        updateResult();
+        const panel=document.querySelector('.panel.results');
+        if(!state.busy && panel.getBoundingClientRect().top>=innerHeight-50)panel.scrollIntoView({block:'start'});
+      }
       if(state.busy)desktop.timer=setTimeout(()=>pollLive(m,result),600);
     }catch(e){
       state.busy=false;result.status='unknown';result.title='Connection to desktop host interrupted';

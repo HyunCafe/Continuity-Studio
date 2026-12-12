@@ -97,6 +97,13 @@ Each selected directory has its own baseline. Choosing **Skip Git details** pres
 
 The owner verified the December 6 host, local launcher and all three workflows on Windows before this commit-tracking update. The follow-up was exercised in a disposable workspace through the browser, local host and PowerShell engine.
 
+### Local workflow changes · December 11, 2026
+
+- If the project list fails to load, workspace maps remain available. Reload to retry the picker. Only the most recent run has live Open buttons.
+- Structure Map recognizes the first commit after an empty branch was observed. A previously unreadable HEAD is labeled separately. Losing access to the Git executable preserves the last comparison baseline. Scans still use local refs.
+- Keep personal notes outside the generated reports. Unexpected entries block inventory replacement. Organization lists skipped paths, flags incomplete size totals and checks for edits on refresh.
+- Deep **Context only** includes documents, selected configuration files and metadata. Git patches are limited to **Source**. If Git ignore rules cannot be checked for a repository, the default capture withholds project files and patches. Review all packages for private material before sharing.
+
 ## License and sharing
 
 This project is currently **publicly viewable but not licensed as open source**. There is no open-source license grant; ordinary copyright protections apply. We may evaluate a license after the first public-release review.
