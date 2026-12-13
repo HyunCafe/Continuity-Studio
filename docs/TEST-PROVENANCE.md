@@ -1,5 +1,15 @@
 # Test provenance — baseline and outstanding Windows evidence
 
+## Explorer RC1 evidence boundary · 2026-12-13
+
+The owner confirmed onscreen and physical Back navigation on Windows. The subsequent Windows RC1 rehearsal reported 220 checks, all four outputs, 61 Git revisions, a move and its inverse, and profile restoration. It left the installed beta intact. The first three workflows ran on disposable inputs and the fourth used a fictional strategic packet. This result establishes neither real packet freshness nor recoverability. Display scaling needs separate evidence at the target setting.
+
+A later Windows verification used the native application with a private test profile. The owner confirmed four output comparisons, including a reviewed strategic export checked against local Git and a limited project register. The other three workflows used isolated targets. The separate Start Menu activation opened the live inventory and checked registered revisions against Git. Windows reported the target scale for the native window. The WinForms diagnostic reported a different value. Use the window reading for its current scale and a visual inspection for clipping or blur. The original launcher remained available. Encrypted recovery was deferred. Switching launchers does not restore files.
+
+A separate production inventory using the installed engine passed its output and regression checks. Historical coverage exceptions remained visible. A successful comparison does not imply exhaustive coverage.
+
+The [release procedure](RELEASING.md) describes the native run. Keep the archive SHA-256, runner version, time, counts, native event files and independent output results together in the private record. A local rehearsal cannot certify a production capture or private restoration. Earlier evidence follows.
+
 **Purpose:** prevent historical success claims from being confused with tests independently run against a later revision. Audit 01's architectural review did not rerun the Windows PowerShell suites. Source baselines and observations must be tied to date, environment, revision and log where available.
 
 | Claim / activity | Source of claim or observation | Audit 01 evidence level | Outstanding requirement |

@@ -1,5 +1,9 @@
 # Continuity Studio — development roadmap
 
+## Current direction
+
+The personal Explorer installation is active. Keep physical Explorer navigation and the four visible actions. Preserve the public demo and the original launcher. Repeat the relevant [release checks](RELEASING.md) when a dependency or workflow changes. [Status](../STATUS.md) owns the current next action. Historical milestones and open distribution issues remain below.
+
 **Original milestone snapshot:** November 18, 2026. The repository is an early public, **demo-only** preview. Completed milestones below refer to the owner's local Windows beta unless otherwise indicated. These are historical milestone claims; their suite-level evidence is separately classified in [TEST-PROVENANCE.md](TEST-PROVENANCE.md).
 
 **Audit status (Nov 18, 2026):** Sections 01 and 02 of 09 are **PASS WITH CONDITIONS** after independent GPT/Qwen reconciliation and owner-run Windows verification. Audit 02 added reviewed, exact-path inclusion of selected Git-ignored text files, accurate omission/readiness warnings, and verified GUI-to-ZIP integration on a disposable fixture. Public Git remains demo-only; private `Backend/` is not published. See [AUDIT-STATUS.md](AUDIT-STATUS.md) and the [findings register](AUDIT-REGISTER.csv).

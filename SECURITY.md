@@ -1,5 +1,11 @@
 # Security and privacy
 
+## Private Explorer installation
+
+Keep installed profiles and rehearsal folders private. They can contain engine code, local metadata, handoffs and diagnostic logs. Share only a reviewed status summary. Explorer uses a local WebView2 origin and a restricted worker. Treat a pinned digest as an integrity check. Obtain release and strategic approvals separately. Leave the reviewed inclusion policy enabled and inspect handoff contents before transfer. See [release checks](docs/RELEASING.md).
+
+## Public demo and original desktop host
+
 - The public preview contains only fictional project names and outcomes. It does not need your development directory.
 - The desktop host serves locally on a random `127.0.0.1` port, not on a public network interface.
 - Do not expose that port, modify the host's origin/token checks, or run the preview as administrator.

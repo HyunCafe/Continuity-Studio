@@ -1,6 +1,27 @@
 # Architecture — public preview and local Windows beta
 
-Continuity Studio uses a browser-based desktop interface with a small Python localhost host. **The published demo and the owner’s local Windows installation are not functionally equivalent.**
+The public preview runs as standalone HTML or through a local Python host. The earlier private beta uses a browser and a local host. **The published demo and the owner’s local Windows installation are not functionally equivalent.**
+
+## Explorer installation and compatibility
+
+The public demo and installed beta retain their existing entry points. Their diagrams below describe those versions. The private installation hosts a local interface in WebView2. A WinForms shell passes structured commands to one Python worker over standard streams. Only the selected profile can use its controls. The approved workspace and Practice use separate output, preference and log locations.
+
+| User action | Data source | Result and limit |
+|---|---|---|
+| Browse and compare | Completed inventory or explicit directory refresh, then known Git markers | Physical hierarchy and local HEAD history. A matching HEAD says nothing about pending edits. |
+| Map or audit | Existing local publisher or audit engine | Established scope-specific reports. Links, unavailable Git data and unsupported files can limit coverage. |
+| Capture a project | Existing Deep engine and selected Git project | Inspect coverage and the actual ZIP. Ignored source needs a fresh reviewed digest under the default policy. |
+| Prepare a Co-Lead handoff | Explicit register, accepted packet and project-owned evidence | Local supplement plus the unmodified inner packet. Review before sharing. No strategic update or verification authority. |
+
+A registration has a durable ID and a literal relative path. Display cleanup never renames a folder. Identity follows a reliable same-volume move. Ambiguous copies need review. A new location needs an updated approved register. Folder discovery alone grants no collection rights.
+
+Explorer reads ordinary Git references directly and leaves Git pointer files unresolved. Structure Map uses Git and distinguishes branches with no commits from unavailable revisions. Compare paths and observation times before comparing totals.
+
+### Decision recorded 2026-12-13
+
+Workflow-first navigation grouped projects by change state and hid their physical context. Explorer keeps sibling order and empty folders. Change Desk offers comparison within that hierarchy. This supersedes change state as the primary grouping. Reusing the installed engines preserves advanced options, report ownership and rollback at the cost of checking their exact revisions on each deployment.
+
+The automation coordinator remains responsible for execution verification. Project owners maintain technical records. The strategic owner controls acceptance, history and saving. Studio reads exported evidence and packages it locally. See [release gates](RELEASING.md).
 
 ## Public checkout: fictional demo
 

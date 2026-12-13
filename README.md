@@ -5,14 +5,20 @@
 
 **A streamlined Windows interface for workspace maps and AI development handoffs.**
 
-*Public UI preview · Locally verified Windows beta · Work in progress*
+*Public UI preview · Private Windows Explorer · Personal use*
 </div>
 
 ![Continuity Studio interface showing a fictional Deep Project Handoff sample and its coverage result](assets/continuity-studio-preview.png)
 
 > **What you're seeing:** This screenshot and the animation below were captured from the **public demo**, using fictional project names and simulated results. They do not depict real outputs or a public production release.
 
-## Three workflows, one interface
+## Start here
+
+Use the public preview below to explore three simulated workflows. Its screenshot and GIF describe the demo. The private **Explorer** installation adds a folder browser, change comparison and a fourth workflow for assembling a Co-Lead handoff from explicitly approved inputs. The owner verified all four workflows on Windows and activated Explorer alongside the earlier desktop version.
+
+Check [current status](STATUS.md) for the next decision, [release notes](CHANGELOG.md) for user-facing changes and [release checks](docs/RELEASING.md) for the evidence required before any deployment. [Project instructions](AGENTS.md) cover development and testing.
+
+## Three workflows in the public preview
 
 | Workflow | Purpose |
 | --- | --- |
@@ -28,11 +34,13 @@ The UI includes searchable projects, dark/light themes, contextual settings, del
 
 *Short silent GIF captured from the public HTML demo. No projects are scanned and no files are generated.*
 
-## Two distinct availability levels
+## What you can run
 
 **Public GitHub checkout — demo only.** This repository contains the user interface, a restricted Python standard-library host, synthetic tests, and docs. Its `Launch Preview.cmd` uses fictional project data and does **not** bundle or activate the PowerShell backend. It is not a live installer.
 
-**Owner's local Windows Beta — working integration.** The interface has been integrated with the existing **AI Development Continuity v3.1.0-rc9** PowerShell engines. The GUI, host, and relocated engines are installed together in one local `Continuity-Studio` folder; the Development root contains one live launcher. The previous installation was archived for rollback. **The local backend is not included in public Git commits.**
+**Owner's local Windows Beta — working integration.** The interface has been integrated with the existing **AI Development Continuity v3.1.0-rc9** PowerShell engines. The GUI, host and relocated engines share a local installation. Its original launcher remains available. The previous installation was archived for rollback. **The local backend is not included in public Git commits.**
+
+**Private Explorer installation.** Open Continuity Studio Explorer from Start. Select a folder or project in Development. Use Refresh HEADs to compare known repositories and Update folders after moves. The native window reuses the existing engines and adds Co-Lead Handoff. Its local supplement preserves the accepted strategic packet. Preparing a handoff never saves a strategic decision.
 
 ### Try the public demo
 
@@ -42,31 +50,15 @@ The standalone window launcher uses **Python 3.10+** and **Microsoft Edge**. The
 
 To run the synthetic host suite, double-click **`Run Tests.cmd`**. Optional browser tests require separate Playwright tooling. No private workspace or live PowerShell engine is needed.
 
-## Local beta layout (illustrative, not in this public clone)
-
-```text
-Development/
-├── Continuity Studio.cmd
-├── DEVELOPMENT-MAP.md
-├── DEVELOPMENT-ORGANIZATION-MAP.md
-├── DEVELOPMENT-TREE.txt
-├── 00-Shared-Guides/
-│   └── AI-Coding-Workflow-Decision-Guide-2026.md
-└── 05-Utilities-and-Automation/
-    └── Continuity-Studio/
-        ├── Backend/             # locally installed; excluded from public Git
-        │   ├── Deep/
-        │   ├── Organization/
-        │   └── Reports/
-        ├── GUI/
-        ├── Support/
-        ├── Tests/
-        └── docs/
-```
+## Private Windows outputs
 
 The Structure Map and Organization Audit produce their established Development-root files. Deep Project Handoff writes ZIPs and coverage evidence under the local backend's report directory. Backups, diagnostics, and generated output remain outside public Git commits.
 
 ## Validation and known limitations
+
+**Explorer on Windows (December 13, 2026)**
+
+The Start Menu shortcut opened the live folder index. A missing revision can mean an empty repository, a linked checkout or unreadable metadata. Compare the same paths in a Git-enabled Structure Map before treating a missing revision as lost history. A matching revision alone does not establish a clean working tree.
 
 **Verified locally on Windows (November 18, 2026):**
 
@@ -91,7 +83,7 @@ Upstream comparisons are offline and may be stale. Coverage exceptions remain ex
 
 ## Structure Map and commit tracking — December 6, 2026
 
-The local desktop opens on Structure Map. Generate a workspace map, then open `DEVELOPMENT-MAP.md`. The first Git-enabled scan establishes a baseline. Refresh the same scope to see which repositories changed HEAD, switched branch at the same commit, appeared or disappeared since the previous scan. The map links to a local report with up to five recent commit subjects, dates and hashes per repository. Commit subjects and the comparison snapshot stay outside the compact ZIP.
+The original desktop launcher opens on Structure Map. Generate a workspace map, then open `DEVELOPMENT-MAP.md`. The first Git-enabled scan establishes a baseline. Refresh the same scope to see which repositories changed HEAD, switched branch at the same commit, appeared or disappeared since the previous scan. The map links to a local report with up to five recent commit subjects, dates and hashes per repository. Commit subjects and the comparison snapshot stay outside the compact ZIP.
 
 Each selected directory has its own baseline. Choosing **Skip Git details** preserves the last local checkpoint for the next Git-enabled refresh. A changed HEAD can indicate new commits, a checkout or a history rewrite. Upstream status still uses cached local refs.
 
